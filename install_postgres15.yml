@@ -1,0 +1,62 @@
+---
+- name: Установка PostgreSQL 15 на AlmaLinux
+  hosts: all
+  become: true
+
+  tasks:
+
+    - name: Установка GPG ключа
+      rpm_key:
+        key: https://download.postgresql.org/pub/repos/yum/keys/PGDG-RPM-GPG-KEY-RHEL
+        state: present
+
+    - name: Добавить репозиторий PostgreSQL
+      ansible.builtin.yum_repository:
+        name: postgresql15-release
+        description: PSQL15
+        baseurl: https://download.postgresql.org/pub/repos/yum/15/redhat/rhel-9-x86_64/
+
+    - name: Обновить список пакетов
+      ansible.builtin.dnf:
+        update_cache: true
+
+    - name: Установить PostgreSQL 15
+      ansible.builtin.dnf:
+        name: postgresql15-server
+        state: present
+
+    - name: Проверяем существование директории
+      ansible.builtin.stat:
+        path: /var/lib/pgsql/15/data
+      register: dir
+
+    - name: Инициализировать кластер данных с помощью initdb
+      ansible.builtin.command:
+        cmd: "/usr/pgsql-15/bin/initdb -D var/lib/pgsql/15/data"
+      become_user: postgres
+      when: not dir.stat.exists
+
+    - name: Запустить службу PostgreSQL
+      ansible.builtin.systemd:
+        name: postgresql-15
+        state: started
+        enabled: true
+
+    - name: Установить пакет psycopg2 для Python 3
+      ansible.builtin.package:
+        name: python3-psycopg2
+        state: present
+
+    - name: Создать базу данных
+      community.postgresql.postgresql_db:
+        name: pupa
+        state: present
+      become_user: postgres
+
+    - name: Создать пользователя базы данных
+      community.postgresql.postgresql_user:
+        name: lupa
+        password: 12345
+        state: present
+        db: pupa
+      become_user: postgres

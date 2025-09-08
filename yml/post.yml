@@ -1,0 +1,6 @@
+- name: Установка PostgreSQL 15 
+  hosts: all
+  become: yes
+  tasks:
+    - name: Добавление репозитория PostgreSQL
+      apt_repository: 
